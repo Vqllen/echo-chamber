@@ -10,7 +10,7 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 
 ## How it plays
 - **You carry a weak lantern.** It shows you a few steps of stone, timber and flagstone; past that the dark eats everything.
-- **Right-click pings.** A sonar wave lights up walls, shards, the exit hatch and, if it's in range, the creature, as a frozen afterimage of where it *was*.
+- **Space pings.** A sonar wave lights up walls, shards, the exit hatch and, if it's in range, the creature, as a frozen afterimage of where it *was*.
 - **Every noise is a risk.** The ping, sprinting, and picking up a shard all pull the creature to where you made them. Walking is silent.
 - **Find 3 shards** (crystals, in dead ends), then reach the hatch in the far corner. It is shut until you have them all, then it is thrown open and light pours out of it. The last shard makes it hear you from anywhere and speed up.
 - **Your heartbeat is the danger meter.** It quickens, the screen pulses red and the lights flicker as it closes in.
@@ -33,9 +33,8 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 | W A S D | move (silent) |
 | Shift | sprint (loud, drains stamina) |
 | ← → ↑ ↓ | look |
-| Right-click | ping |
+| Space | start / ping |
 | Ctrl | crouch (toggle) |
-| Space | start |
 | Esc or P | menu: resume, new maze, quit |
 | R | new maze (title and end screens only) |
 

@@ -115,7 +115,7 @@ void drawTitleScreen() {
   text("It is blind. It hunts by sound.", uiW / 2, uiH * 0.26 + 82);
 
   String[][] cols = {
-    {"PING", "Right-click sends a sonar wave.\nYou see the maze.\nIt hears where you are."},
+    {"PING", "Space sends a sonar wave.\nYou see the maze.\nIt hears where you are."},
     {"HIDE", "Walking is silent, sprinting\nis loud. Crouch and it can't\nfeel you near. For a while."},
     {"ESCAPE", "Find " + SHARDS + " shards.\nThen find the hatch\nand get out."}
   };
@@ -135,7 +135,7 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"RMB", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);

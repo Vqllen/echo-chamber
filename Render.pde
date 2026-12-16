@@ -95,22 +95,12 @@ void render3D() {
   else if (edist < CELL * 3 && frameCount % 140 > 7) drawStalker(ex, ez, cl, map(edist, CELL * 3, CELL, 0.05, 1), cPhase);
   else if (cl > 0.04) drawStalker(ex, ez, cl, 0, cPhase);
 
-  if (sonarActive) {
-    pushMatrix();
-    translate(px, EYE_H, pz);
-    noFill();
-    float a = map(sonarR, 0, SONAR_MAX, 150, 0);
-    stroke(100, 180, 255, a);
-    strokeWeight(2);
-    drawWireSphere(sonarR, 24);
-    popMatrix();
-    noStroke();
-  }
 }
 
 // ------------------------------------------------------------
 //  Lighting: per-vertex, like the old consoles did it
 // ------------------------------------------------------------
+final float SONAR_BAND = 26;   // how thick the ping's bright wavefront is
 final float LANTERN_R = CELL * 2.6;
 float lanternK = 1;
 float[] lights = new float[16 * 7];   // x, y, z, radius, r, g, b
@@ -168,6 +158,16 @@ int shade(float x, float y, float z, float nx, float ny, float nz, float lit) {
     if (q > lights[o + 3]) continue;
     float f = sq(1 - q / lights[o + 3]) * max(0.2, (nx * qx + ny * qy + nz * qz) / q);
     r += f * lights[o + 4]; g += f * lights[o + 5]; b += f * lights[o + 6];
+  }
+  // The ping's wavefront: a bright band sweeping outward over every surface, fading as it travels
+  if (sonarActive) {
+    float wx = x - sonarX, wy = y - EYE_H, wz = z - sonarZ;
+    float off = sqrt(wx * wx + wy * wy + wz * wz) - sonarR;
+    if (off > -SONAR_BAND && off < SONAR_BAND * 0.35) {
+      float w = off < 0 ? 1 + off / SONAR_BAND : 1 - off / (SONAR_BAND * 0.35);   // sharp leading edge, soft tail
+      w = w * w * (1 - 0.7 * sonarR / SONAR_MAX);
+      r += w * 0.5; g += w * 1.7; b += w * 2.6;
+    }
   }
   float amb = 0.09 * max(0, 1 - d / (CELL * 7));    // the dark eats everything past a few cells
   r += amb + lit * 0.45; g += amb + lit * 0.75; b += amb * 1.3 + lit * 1.1;

@@ -57,6 +57,7 @@ ArrayList<float[]> shards = new ArrayList<float[]>();  // {x, z, lit}
 int shardsNeeded = 0, collected = 0;
 
 boolean sonarActive = false;
+float sonarX, sonarZ;      // where you stood when you pinged: the wave spreads from there
 float sonarR = 0;
 int sonarCD = 0;
 
@@ -505,23 +506,23 @@ void updateSonar() {
   for (int gzi = 0; gzi < GH; gzi++) {
     for (int gxi = 0; gxi < GW; gxi++) {
       int idx = gzi * GW + gxi;
-      float d = d3(px, EYE_H, pz, gxi * CELL + CELL * 0.5, WALL_H * 0.5, gzi * CELL + CELL * 0.5);
+      float d = d3(sonarX, EYE_H, sonarZ, gxi * CELL + CELL * 0.5, WALL_H * 0.5, gzi * CELL + CELL * 0.5);
       if (d > r0 && d < r1) litGrid[idx] = 1.0;
     }
   }
 
-  float dg = d3(px, EYE_H, pz, gx, EYE_H, gz);
+  float dg = d3(sonarX, EYE_H, sonarZ, gx, EYE_H, gz);
   if (dg > r0 && dg < r1) gLit = 1.0;
 
   // Freeze a snapshot of where it stood: the echo is already out of date
-  float de = d3(px, EYE_H, pz, ex, EYE_H, ez);
+  float de = d3(sonarX, EYE_H, sonarZ, ex, EYE_H, ez);
   if (de > r0 && de < r1) {
     if (eLit < 0.5) playAt(sReveal, ex, ez, Float.MAX_VALUE, 0.5);  // once per ping that finds it
     eLit = 1.0; elx = ex; elz = ez; elPhase = cPhase;
   }
 
   for (float[] s : shards) {
-    float ds = d3(px, EYE_H, pz, s[0], EYE_H, s[1]);
+    float ds = d3(sonarX, EYE_H, sonarZ, s[0], EYE_H, s[1]);
     if (ds > r0 && ds < r1) s[2] = 1.0;
   }
 }
@@ -677,21 +678,6 @@ void drawStalker(float x, float z, float bodyB, float eyeB, float phase) {
   popMatrix();
 }
 
-void drawWireSphere(float r, int seg) {
-  for (int axis = 0; axis < 3; axis++) {
-    pushMatrix();
-    if (axis == 1) rotateX(HALF_PI);
-    else if (axis == 2) rotateY(HALF_PI);
-    beginShape();
-    for (int i = 0; i <= seg; i++) {
-      float a = TWO_PI * i / seg;
-      vertex(cos(a) * r, sin(a) * r, 0);
-    }
-    endShape();
-    popMatrix();
-  }
-}
-
 PImage makeVignette() {
   PImage v = createImage(200, 150, ARGB);
   v.loadPixels();
@@ -821,6 +807,7 @@ void keyPressed() {
 
   if (key == ' ') {
     if (state == 0) state = 1;
+    else if (state == 1) ping();
   }
   if ((key == 'r' || key == 'R') && state != 1 && state != 4) {   // mid-game, a new maze is only in the menu
     generateMaze();
@@ -828,14 +815,12 @@ void keyPressed() {
   }
 }
 
-void mousePressed() {
-  if (mouseButton == RIGHT && state == 1) ping();
-}
-
 void ping() {
   if (sonarActive || sonarCD > 0) return;
   sonarActive = true;
   sonarR = 0;
+  sonarX = px;
+  sonarZ = pz;
   pings++;
   play(sPing, 0.7, 0);
   hearNoise(px, pz, SONAR_MAX);
