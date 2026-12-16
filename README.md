@@ -77,7 +77,7 @@ All gameplay constants sit at the top of `EchoChamber.pde` (maze size, speeds, h
 - No audio device: the game runs silently, without warning.
 - The creature's walk cycle is baked at 72 frames; its head tilts but the face photo stays axis-aligned to the body.
 - The mix was levelled by measurement; it needs a human listen.
-- Written for Processing's P3D renderer, tested on Windows with Processing 4.5. The window is a fixed 1024x768; it ran at about 55 fps on the test laptop.
+- Written for Processing's P3D renderer, tested on Windows with Processing 4.5. The window opens at 1024x768 and can be resized or maximised; the view and UI scale with it. It ran at about 55 fps at 1024x768 on the test laptop (a bigger window costs more).
 
 ## License
 Code: MIT (see `LICENSE`). The creature model is CC BY 4.0; sounds and the face image have their own terms. See `CREDITS.md`.

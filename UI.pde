@@ -7,6 +7,7 @@ int toastT = 0;
 int playFrames = 0, pings = 0;
 float walked = 0;
 
+// Fonts are built large so they stay sharp when the UI is scaled up for a big window.
 // The first of these fonts the machine has, so it looks right on Windows, macOS and Linux alike
 PFont pickFont(String[] names, float size) {
   java.util.HashSet<String> have = new java.util.HashSet<String>(java.util.Arrays.asList(PFont.list()));
@@ -15,17 +16,25 @@ PFont pickFont(String[] names, float size) {
 }
 
 void loadFonts() {
-  fTitle = pickFont(new String[]{"Georgia Bold", "Georgia-Bold", "Times New Roman Bold", "DejaVu Serif Bold", "Serif.bold"}, 72);
-  fBody  = pickFont(new String[]{"Georgia Italic", "Georgia-Italic", "Times New Roman Italic", "DejaVu Serif Italic", "Serif.italic"}, 20);
-  fMono  = pickFont(new String[]{"Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", "Monospaced"}, 14);
+  fTitle = pickFont(new String[]{"Georgia Bold", "Georgia-Bold", "Times New Roman Bold", "DejaVu Serif Bold", "Serif.bold"}, 144);
+  fBody  = pickFont(new String[]{"Georgia Italic", "Georgia-Italic", "Times New Roman Italic", "DejaVu Serif Italic", "Serif.italic"}, 48);
+  fMono  = pickFont(new String[]{"Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", "Monospaced"}, 48);
 }
 
 void toast(String s) { toastText = s; toastT = 150; }
+
+// The UI is laid out for a 1024x768 screen and scaled to fit the window, keeping its proportions;
+// uiW and uiH are the window's size in those layout units (one of them is 1024 or 768, the other larger).
+float uiS = 1, uiW = 1024, uiH = 768;
 
 void begin2D() {
   hint(DISABLE_DEPTH_TEST);
   camera(width / 2.0, height / 2.0, (height / 2.0) / tan(PI * 30.0 / 180.0),
          width / 2.0, height / 2.0, 0, 0, 1, 0);
+  uiS = min(width / 1024.0, height / 768.0);
+  uiW = width / uiS;
+  uiH = height / uiS;
+  scale(uiS);
   noStroke();
   noTint();
 }
@@ -60,7 +69,7 @@ void keyRow(String[][] items, float y) {
     for (int i = 0; i < it.length - 1; i++) total += max(26, textWidth(it[i]) + 14) + 4;
     total += textWidth(it[it.length - 1]) + 30;
   }
-  float x = width / 2 - total / 2;
+  float x = uiW / 2 - total / 2;
   for (String[] it : items) {
     for (int i = 0; i < it.length - 1; i++) { keycap(it[i], x, y); textFont(fMono, 13); x += max(26, textWidth(it[i]) + 14) + 4; }
     fill(150, 160, 175);
@@ -73,10 +82,10 @@ void keyRow(String[][] items, float y) {
 void darken(float a) {
   // top and bottom darker than the middle, like a lens closing in
   beginShape(QUADS);
-  fill(0, a); vertex(0, 0); vertex(width, 0);
-  fill(0, a * 0.75); vertex(width, height / 2); vertex(0, height / 2);
-  fill(0, a * 0.75); vertex(0, height / 2); vertex(width, height / 2);
-  fill(0, a); vertex(width, height); vertex(0, height);
+  fill(0, a); vertex(0, 0); vertex(uiW, 0);
+  fill(0, a * 0.75); vertex(uiW, uiH / 2); vertex(0, uiH / 2);
+  fill(0, a * 0.75); vertex(0, uiH / 2); vertex(uiW, uiH / 2);
+  fill(0, a); vertex(uiW, uiH); vertex(0, uiH);
   endShape();
 }
 
@@ -85,34 +94,34 @@ void title(String s, float y, color c) {
   // a faint split into red and cyan now and then, as if the signal is failing
   if (random(1) < 0.06) {
     float o = random(2, 5);
-    fill(255, 40, 60, 120); spaced(s, width / 2 - o, y, 10);
-    fill(60, 200, 255, 120); spaced(s, width / 2 + o, y, 10);
+    fill(255, 40, 60, 120); spaced(s, uiW / 2 - o, y, 10);
+    fill(60, 200, 255, 120); spaced(s, uiW / 2 + o, y, 10);
   }
   fill(c);
-  spaced(s, width / 2, y, 10);
+  spaced(s, uiW / 2, y, 10);
 }
 
 void drawTitleScreen() {
   begin2D();
   darken(215);
-  title("ECHO CHAMBER", height * 0.26, color(232, 228, 220));
+  title("ECHO CHAMBER", uiH * 0.26, color(232, 228, 220));
   stroke(180, 60, 60, 160);
   strokeWeight(1);
-  line(width / 2 - 170, height * 0.26 + 48, width / 2 + 170, height * 0.26 + 48);
+  line(uiW / 2 - 170, uiH * 0.26 + 48, uiW / 2 + 170, uiH * 0.26 + 48);
   noStroke();
   textFont(fBody, 20);
   fill(190, 185, 180);
   textAlign(CENTER, CENTER);
-  text("It is blind. It hunts by sound.", width / 2, height * 0.26 + 82);
+  text("It is blind. It hunts by sound.", uiW / 2, uiH * 0.26 + 82);
 
   String[][] cols = {
     {"PING", "Space sends a sonar wave.\nYou see the maze.\nIt hears where you are."},
     {"MOVE", "Walking is silent.\nSprinting is fast,\nand it is loud."},
     {"ESCAPE", "Find " + SHARDS + " shards.\nThen find the hatch\nand get out."}
   };
-  float cw = 210, y0 = height * 0.50;
+  float cw = 210, y0 = uiH * 0.50;
   for (int i = 0; i < 3; i++) {
-    float cx = width / 2 + (i - 1) * (cw + 20);
+    float cx = uiW / 2 + (i - 1) * (cw + 20);
     fill(255, 255, 255, 10);
     rect(cx - cw / 2, y0 - 26, cw, 118, 6);
     textFont(fMono, 13);
@@ -126,16 +135,16 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"ESC", "menu"}}, height * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"ESC", "menu"}}, uiH * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);
   fill(230, 230, 230, 255 * p);
-  spaced("PRESS SPACE TO BEGIN", width / 2, height * 0.85, 3);
+  spaced("PRESS SPACE TO BEGIN", uiW / 2, uiH * 0.85, 3);
   textFont(fMono, 12);
   fill(120, 125, 135);
   textAlign(CENTER, CENTER);
-  text("headphones on: it is always somewhere to your left or right", width / 2, height - 28);
+  text("headphones on: it is always somewhere to your left or right", uiW / 2, uiH - 28);
   hint(ENABLE_DEPTH_TEST);
 }
 
@@ -144,22 +153,22 @@ void drawHUD2D() {
 
   // Darkness closes in at the edges; the heartbeat pulses it red
   tint(0, 0, 0, 255);
-  image(vignette, 0, 0, width, height);
+  image(vignette, 0, 0, uiW, uiH);
   if (pulse > 0.02) {
     tint(150, 0, 0, pulse * 170);
-    image(vignette, 0, 0, width, height);
+    image(vignette, 0, 0, uiW, uiH);
   }
   noTint();
 
   if (state == 4 && dieT < 4) {
     fill(255, 220);
-    rect(0, 0, width, height);
+    rect(0, 0, uiW, uiH);
   }
 
   if (state == 1) {
     // a pinpoint, nothing more
     fill(255, 150);
-    ellipse(width / 2, height / 2, 3, 3);
+    ellipse(uiW / 2, uiH / 2, 3, 3);
 
     // shards, top left: one diamond each
     textFont(fMono, 12);
@@ -190,7 +199,7 @@ void drawHUD2D() {
     }
 
     // sonar, bottom right: a ring that refills
-    float cx = width - 56, cy = height - 56, r = 24;
+    float cx = uiW - 56, cy = uiH - 56, r = 24;
     noFill();
     strokeWeight(3);
     stroke(255, 30);
@@ -221,14 +230,14 @@ void drawHUD2D() {
     if (stamina < 0.999) {
       float w = 200, a = winded ? 220 : 150;
       fill(255, 25);
-      rect(width / 2 - w / 2, height - 34, w, 4, 2);
+      rect(uiW / 2 - w / 2, uiH - 34, w, 4, 2);
       fill(winded ? color(255, 80, 80, a) : color(225, 215, 190, a));
-      rect(width / 2 - w / 2, height - 34, w * stamina, 4, 2);
+      rect(uiW / 2 - w / 2, uiH - 34, w * stamina, 4, 2);
       if (winded) {
         textFont(fMono, 11);
         fill(255, 90, 90, 200);
         textAlign(CENTER, BOTTOM);
-        text("WINDED", width / 2, height - 40);
+        text("WINDED", uiW / 2, uiH - 40);
       }
     }
 
@@ -238,7 +247,7 @@ void drawHUD2D() {
       float a = min(1, toastT / 30.0) * min(1, (150 - toastT) / 12.0);
       textFont(fMono, 15);
       fill(235, 230, 220, 255 * a);
-      spaced(toastText, width / 2, 70, 3);
+      spaced(toastText, uiW / 2, 70, 3);
     }
   }
   hint(ENABLE_DEPTH_TEST);
@@ -247,11 +256,11 @@ void drawHUD2D() {
 void drawEndScreen(boolean won) {
   begin2D();
   darken(238);
-  title(won ? "YOU ESCAPED" : "IT FOUND YOU", height * 0.3, won ? color(140, 240, 180) : color(240, 80, 95));
+  title(won ? "YOU ESCAPED" : "IT FOUND YOU", uiH * 0.3, won ? color(140, 240, 180) : color(240, 80, 95));
   textFont(fBody, 20);
   fill(190, 185, 180);
   textAlign(CENTER, CENTER);
-  text(won ? "The hatch slams shut behind you. Below, something listens." : "You made a sound. That was enough.", width / 2, height * 0.3 + 64);
+  text(won ? "The hatch slams shut behind you. Below, something listens." : "You made a sound. That was enough.", uiW / 2, uiH * 0.3 + 64);
 
   int secs = playFrames / 60;
   String[][] stats = {
@@ -260,9 +269,9 @@ void drawEndScreen(boolean won) {
     {"PINGS", str(pings)},
     {"WALKED", int(walked / CELL * 3) + " m"}
   };
-  float bw = 130, y = height * 0.55;
+  float bw = 130, y = uiH * 0.55;
   for (int i = 0; i < stats.length; i++) {
-    float cx = width / 2 + (i - 1.5) * (bw + 14);
+    float cx = uiW / 2 + (i - 1.5) * (bw + 14);
     fill(255, 255, 255, 18);
     rect(cx - bw / 2, y - 34, bw, 72, 6);
     textFont(fMono, 11);
@@ -277,7 +286,7 @@ void drawEndScreen(boolean won) {
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);
   fill(230, 230, 230, 255 * p);
-  spaced("PRESS R FOR A NEW MAZE", width / 2, height * 0.78, 3);
+  spaced("PRESS R FOR A NEW MAZE", uiW / 2, uiH * 0.78, 3);
   hint(ENABLE_DEPTH_TEST);
 }
 
@@ -286,24 +295,24 @@ void drawPauseMenu() {
   darken(225);
   textFont(fTitle, 44);
   fill(232, 228, 220);
-  spaced("PAUSED", width / 2, height * 0.3, 8);
+  spaced("PAUSED", uiW / 2, uiH * 0.3, 8);
   textFont(fBody, 18);
   fill(170, 165, 160);
   textAlign(CENTER, CENTER);
-  text("It is still out there. It is waiting for a sound.", width / 2, height * 0.3 + 50);
+  text("It is still out there. It is waiting for a sound.", uiW / 2, uiH * 0.3 + 50);
   for (int i = 0; i < MENU.length; i++) {
-    float y = height * 0.48 + i * 52;
+    float y = uiH * 0.48 + i * 52;
     boolean on = i == menuSel;
     if (on) {
       fill(255, 255, 255, 18);
-      rect(width / 2 - 130, y - 20, 260, 40, 6);
+      rect(uiW / 2 - 130, y - 20, 260, 40, 6);
       fill(180, 60, 60);
-      quad(width / 2 - 112, y - 5, width / 2 - 106, y, width / 2 - 112, y + 5, width / 2 - 118, y);
+      quad(uiW / 2 - 112, y - 5, uiW / 2 - 106, y, uiW / 2 - 112, y + 5, uiW / 2 - 118, y);
     }
     textFont(fMono, 18);
     fill(on ? color(240, 236, 228) : color(130, 135, 145));
-    spaced(MENU[i], width / 2, y - 1, 4);
+    spaced(MENU[i], uiW / 2, y - 1, 4);
   }
-  keyRow(new String[][]{{"↑", "↓", "choose"}, {"SPACE", "select"}, {"ESC", "resume"}}, height * 0.82);
+  keyRow(new String[][]{{"↑", "↓", "choose"}, {"SPACE", "select"}, {"ESC", "resume"}}, uiH * 0.82);
   hint(ENABLE_DEPTH_TEST);
 }

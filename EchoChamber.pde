@@ -91,6 +91,7 @@ float enemyBoost = 0;      // +0.02 for every press of the menu spammed too clos
 // ------------------------------------------------------------
 void setup() {
   size(1024, 768, P3D);
+  surface.setResizable(true);   // drag or maximise it: the view and the UI follow
   loadSounds();
   vignette = makeVignette();
   face = loadImage("face.png");
