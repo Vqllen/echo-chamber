@@ -115,8 +115,8 @@ void drawTitleScreen() {
   text("It is blind. It hunts by sound.", uiW / 2, uiH * 0.26 + 82);
 
   String[][] cols = {
-    {"PING", "Space sends a sonar wave.\nYou see the maze.\nIt hears where you are."},
-    {"MOVE", "Walking is silent.\nSprinting is fast,\nand it is loud."},
+    {"PING", "Right-click sends a sonar wave.\nYou see the maze.\nIt hears where you are."},
+    {"HIDE", "Walking is silent, sprinting\nis loud. Crouch and it can't\nfeel you near. For a while."},
     {"ESCAPE", "Find " + SHARDS + " shards.\nThen find the hatch\nand get out."}
   };
   float cw = 210, y0 = uiH * 0.50;
@@ -135,7 +135,7 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"ESC", "menu"}}, uiH * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"RMB", "ping"}, {"SPACE", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);
@@ -196,6 +196,14 @@ void drawHUD2D() {
       textAlign(LEFT, CENTER);
       fill(255, 90, 90, 200);
       text("IT MOVES " + round(enemyBoost * 100) + "% FASTER", 24, 50);
+    }
+
+    // crouched, bottom left: turns red as it gets close to noticing you
+    if (crouchH > 0.5) {
+      textFont(fMono, 12);
+      textAlign(LEFT, CENTER);
+      fill(lerpColor(color(170, 180, 195, 190), color(255, 70, 70, 230), exposure));
+      text(exposure > 0.5 ? "CROUCHED. HOLD STILL." : "CROUCHED", 24, uiH - 30);
     }
 
     // sonar, bottom right: a ring that refills

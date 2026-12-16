@@ -10,7 +10,7 @@ void render3D() {
   float roll = sin(bobPhase) * 0.035 * amp;
   float cx0 = px + cos(pyaw) * sway + random(-shake, shake);
   float cz0 = pz + sin(pyaw) * sway;
-  float cy0 = EYE_H + bob + random(-shake, shake);
+  float cy0 = EYE_H + crouchH * CROUCH_DROP + bob + random(-shake, shake);
   // up vector rolled about the view direction (Rodrigues, view is unit length)
   float upX = -fwdZ * sin(roll), upY = cos(roll), upZ = fwdX * sin(roll);  // roll is tiny, so the first-order form is enough
 

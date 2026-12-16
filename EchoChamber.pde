@@ -19,6 +19,10 @@ final float ENEMY_WANDER = 0.8;
 final float ENEMY_SEARCH = 1.7;
 final float ENEMY_HUNT   = 2.6;    // faster than walking, slower than sprinting
 final float SENSE_R      = CELL * 1.8;  // this close it finds you without sound
+final float CROUCH_SPEED = WALK_SPEED * 0.45;
+final float CROUCH_DROP  = 18;          // how far your eyes drop when you crouch
+final int   EXPOSE_FRAMES = 180;        // 3 s crouched within its reach and it finds you anyway
+final int   EXPOSE_DRAIN  = 600;        // ...and that 3 s budget takes 10 s to refill
 final float MENU_LOCK_R  = CELL * 7;    // this close the menu won't open (the red pulse starts at 4 cells)
 final int   SPAM_FRAMES  = 90;          // a second refused press within this many frames gives you away
 final float SPRINT_NOISE = CELL * 2.5;
@@ -86,7 +90,11 @@ boolean kW, kS, kA, kD, kLeft, kRight, kUp, kDown, kShift;
 int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught · 5 paused
 int menuSel = 0;
 int lastDeny = -9999;      // frame of the last refused menu press
-float enemyBoost = 0;      // +0.02 for every press of the menu spammed too close to it
+float enemyBoost = 0;
+boolean crouch = false;
+float crouchH = 0;         // 0 standing .. 1 crouched, eased
+float exposure = 0;        // 0..1: how close it is to noticing you while you hide
+boolean warned = false;    // it has stopped to listen this time      // +0.02 for every press of the menu spammed too close to it
 
 // ------------------------------------------------------------
 void setup() {
@@ -233,6 +241,10 @@ void reset() {
   menuSel = 0;
   lastDeny = -9999;
   enemyBoost = 0;
+  crouch = false;
+  crouchH = 0;
+  exposure = 0;
+  warned = false;
 
   kW = kS = kA = kD = kShift = false;
   kLeft = kRight = kUp = kDown = false;
@@ -417,6 +429,8 @@ void update() {
   if (dist(px, pz, ex, ez) < 22) {
     state = 4;
     dieT = 0;
+    crouch = false;
+    crouchH = 0;
     play(sScreech, 1, 0);
     play(sReveal, 0.6, 0);
   }
@@ -429,9 +443,10 @@ void movePlayer() {
   boolean moving = kW || kS || kA || kD;
   if (stamina <= 0 && !winded) { winded = true; play(sPant, 0.6, 0); }
   if (winded && stamina > 0.35) winded = false;  // can't tap-sprint on empty
-  boolean sprint = kShift && moving && !winded;
+  boolean sprint = kShift && moving && !winded && !crouch;
   stamina = constrain(stamina + (sprint ? -1 / 150.0 : 1 / 360.0), 0, 1);
-  float spd = sprint ? SPRINT_SPEED : WALK_SPEED;
+  float spd = sprint ? SPRINT_SPEED : crouch ? CROUCH_SPEED : WALK_SPEED;
+  crouchH = lerp(crouchH, crouch ? 1 : 0, 0.15);
 
   float mx = 0, mz = 0;
   if (kW) { mx += fwdX; mz += fwdZ; }
@@ -450,11 +465,11 @@ void movePlayer() {
   float moved = dist(ox, oz, px, pz);
   walked += moved;
   bobPhase += moved * 0.04;
-  bobAmp = lerp(bobAmp, moved > 0.1 ? (sprint ? 1 : 0.55) : 0, 0.12);
+  bobAmp = lerp(bobAmp, moved > 0.1 ? (sprint ? 1 : crouch ? 0.3 : 0.55) : 0, 0.12);
   int stepNo = int(bobPhase / PI);
   if (stepNo != lastStep) {
     lastStep = stepNo;
-    play(anyTake(sStep), sprint ? 0.6 : 0.2, 0);
+    play(anyTake(sStep), sprint ? 0.6 : crouch ? 0.05 : 0.2, 0);
     if (sprint) hearNoise(px, pz, SPRINT_NOISE);
   }
 
@@ -512,7 +527,16 @@ void updateSonar() {
 
 void updateEnemy() {
   float pd = dist(px, pz, ex, ez);
-  if (pd < SENSE_R) {
+  // Crouched, it can't feel you nearby, but only for so long: the time adds up, and drains back slowly
+  boolean hidden = crouch && eState != 2 && exposure < 1;
+  if (pd < SENSE_R && hidden) {
+    exposure += 1.0 / EXPOSE_FRAMES;
+    if (exposure > 0.5 && !warned) { warned = true; linger = 50; }   // it stops dead and listens
+  } else if (pd >= SENSE_R) {
+    exposure = max(0, exposure - 1.0 / EXPOSE_DRAIN);
+    if (exposure < 0.2) warned = false;
+  }
+  if (pd < SENSE_R && !hidden) {
     if (eState != 2) playAt(sHunt, ex, ez, CELL * 6, 0.8);  // swell as it closes in
     eState = 2; etx = px; etz = pz; linger = 0;
   }
@@ -795,18 +819,25 @@ void keyPressed() {
 
   if (key == ' ') {
     if (state == 0) state = 1;
-    else if (state == 1 && !sonarActive && sonarCD <= 0) {
-      sonarActive = true;
-      sonarR = 0;
-      pings++;
-      play(sPing, 0.7, 0);
-      hearNoise(px, pz, SONAR_MAX);
-    }
+    else if (state == 1) crouch = !crouch;
   }
   if ((key == 'r' || key == 'R') && state != 1 && state != 4) {   // mid-game, a new maze is only in the menu
     generateMaze();
     reset();
   }
+}
+
+void mousePressed() {
+  if (mouseButton == RIGHT && state == 1) ping();
+}
+
+void ping() {
+  if (sonarActive || sonarCD > 0) return;
+  sonarActive = true;
+  sonarR = 0;
+  pings++;
+  play(sPing, 0.7, 0);
+  hearNoise(px, pz, SONAR_MAX);
 }
 
 // The menu won't open with it close by. Fumbling at it again gives you away, and it comes faster.
