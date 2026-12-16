@@ -31,12 +31,24 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 | Space | start / ping |
 | R | new maze |
 
-## Run it
-1. Install [Processing 4](https://processing.org/download).
-2. Open `EchoChamber.pde` (the folder must be named `EchoChamber`).
-3. Press Run.
+## Install and play (Windows)
+1. Paste this into PowerShell, then close it and open a new PowerShell window (so `git` is found):
 
-Or from a terminal: `Processing.exe cli --sketch=<path to EchoChamber> --run`
+```powershell
+winget install Git.Git ProcessingFoundation.Processing
+```
+
+2. In the new window, paste this. It downloads the game into an `EchoChamber` folder (the folder must have that name):
+
+```powershell
+git clone https://github.com/Vqllen/echo-chamber.git EchoChamber
+```
+
+3. Open `EchoChamber\EchoChamber.pde` in Processing and press the **Run** button (▶). Click the game window, then press **Space** to start. Wear headphones.
+
+Already have Git and Processing? Just do step 2. On Mac or Linux, install [Processing 4](https://processing.org/download) and `git clone` the same way.
+
+To update later: `cd EchoChamber; git pull`
 
 ## Project layout
 ```
