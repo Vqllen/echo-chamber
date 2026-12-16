@@ -1,11 +1,12 @@
 // ============================================================
 //  ECHO CHAMBER 3D v5 — it is blind, it hunts by sound
-//  WASD move · SHIFT sprint · ←→↑↓ look · SPACE ping · R new maze
+//  WASD move · mouse look · SHIFT sprint · CTRL crouch · SPACE ping · ESC menu
 // ============================================================
 
 import javax.sound.sampled.*;
 import java.nio.*;
 import processing.opengl.*;
+import com.jogamp.newt.opengl.GLWindow;
 
 final int   MAZE_N       = 7;
 final int   CELL         = 70;
@@ -88,7 +89,10 @@ int lastStep = 0;
 ArrayList<int[]> rooms = new ArrayList<int[]>();
 
 boolean ctrlDown = false;  // held: ignore the keyboard's auto-repeat so a held Ctrl toggles once
-boolean kW, kS, kA, kD, kLeft, kRight, kUp, kDown, kShift;
+boolean kW, kS, kA, kD, kShift;
+final float MOUSE_SENS = 0.0028;   // radians per pixel of mouse movement
+boolean mouseLook = false;          // cursor hidden and held in the window centre
+boolean skipLook = true;            // first frame after grabbing the mouse: ignore the jump to the centre
 int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught · 5 paused
 int menuSel = 0;
 int lastDeny = -9999;      // frame of the last refused menu press
@@ -249,7 +253,6 @@ void reset() {
   warned = false;
 
   kW = kS = kA = kD = kShift = false;
-  kLeft = kRight = kUp = kDown = false;
 
   java.util.Arrays.fill(litGrid, 0);
   state = 0;
@@ -383,6 +386,7 @@ void hearNoise(float x, float z, float range) {
 // ------------------------------------------------------------
 void draw() {
   background(0);
+  mouseTurn();
   if (state == 1 || state == 4) update();
 
   render3D();
@@ -475,10 +479,6 @@ void movePlayer() {
     if (sprint) hearNoise(px, pz, SPRINT_NOISE);
   }
 
-  if (kLeft)  pyaw -= 0.035;
-  if (kRight) pyaw += 0.035;
-  if (kUp)    ppitch -= 0.025;
-  if (kDown)  ppitch += 0.025;
   ppitch = constrain(ppitch, -PI / 3.0, PI / 3.0);
 }
 
@@ -798,10 +798,6 @@ void keyPressed() {
   if (key == 's' || key == 'S') kS = true;
   if (key == 'a' || key == 'A') kA = true;
   if (key == 'd' || key == 'D') kD = true;
-  if (keyCode == LEFT)  kLeft  = true;
-  if (keyCode == RIGHT) kRight = true;
-  if (keyCode == UP)    kUp    = true;
-  if (keyCode == DOWN)  kDown  = true;
   if (keyCode == SHIFT) kShift = true;
   if (keyCode == CONTROL) { if (!ctrlDown && state == 1) crouch = !crouch; ctrlDown = true; }
 
@@ -831,7 +827,7 @@ void tryOpenMenu() {
   if (dist(px, pz, ex, ez) >= MENU_LOCK_R) {
     state = 5;
     menuSel = 0;
-    kW = kS = kA = kD = kShift = kLeft = kRight = kUp = kDown = false;
+    kW = kS = kA = kD = kShift = false;
     return;
   }
   if (frameCount - lastDeny < SPAM_FRAMES) {
@@ -860,10 +856,29 @@ void keyReleased() {
   if (key == 's' || key == 'S') kS = false;
   if (key == 'a' || key == 'A') kA = false;
   if (key == 'd' || key == 'D') kD = false;
-  if (keyCode == LEFT)  kLeft  = false;
-  if (keyCode == RIGHT) kRight = false;
-  if (keyCode == UP)    kUp    = false;
-  if (keyCode == DOWN)  kDown  = false;
   if (keyCode == SHIFT) kShift = false;
   if (keyCode == CONTROL) ctrlDown = false;
+}
+
+// Mouse look: while playing, the cursor is hidden and put back in the middle every frame,
+// and how far it moved since turns the view. Anywhere else the cursor is free.
+void mouseTurn() {
+  GLWindow win = (GLWindow) surface.getNative();
+  boolean want = state == 1 && focused;
+  if (want != mouseLook) {
+    mouseLook = want;
+    win.setPointerVisible(!want);
+    win.confinePointer(want);
+    skipLook = true;
+  }
+  if (!mouseLook) return;
+  int cx = win.getSurfaceWidth() / 2, cy = win.getSurfaceHeight() / 2;
+  if (!skipLook) {
+    pyaw   += (mouseX - cx) * MOUSE_SENS;
+    ppitch += (mouseY - cy) * MOUSE_SENS;
+  }
+  skipLook = false;
+  win.warpPointer(cx, cy);
+  mouseX = cx;     // the warp's own move event may come late: don't count the same movement twice
+  mouseY = cy;
 }

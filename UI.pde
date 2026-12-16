@@ -135,7 +135,7 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"MOUSE", "look"}, {"SPACE", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);

@@ -32,7 +32,7 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 |---|---|
 | W A S D | move (silent) |
 | Shift | sprint (loud, drains stamina) |
-| ← → ↑ ↓ | look |
+| Mouse | look |
 | Space | start / ping |
 | Ctrl | crouch (toggle) |
 | Esc or P | menu: resume, new maze, quit |
