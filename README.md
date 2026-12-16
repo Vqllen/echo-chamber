@@ -2,16 +2,19 @@
 
 A first-person horror maze in Processing. You can't see. The thing hunting you can't see either. **It hunts by sound.**
 
-| Ping | Afterimage | Caught |
-|---|---|---|
-| ![ping](docs/ping.png) | ![afterimage](docs/afterimage.png) | ![caught](docs/caught.png) |
+![title](docs/title.png)
+
+| Ping | Afterimage | Candlelight | The hatch |
+|---|---|---|---|
+| ![ping](docs/ping.png) | ![afterimage](docs/afterimage.png) | ![candlelight](docs/candlelight.png) | ![hatch](docs/hatch.png) |
 
 ## How it plays
-- **SPACE pings.** A sonar wave lights up walls, shards, the exit and, if it's in range, the creature, as a frozen afterimage of where it *was*.
+- **You carry a weak lantern.** It shows you a few steps of stone, timber and flagstone; past that the dark eats everything.
+- **SPACE pings.** A sonar wave lights up walls, shards, the exit hatch and, if it's in range, the creature, as a frozen afterimage of where it *was*.
 - **Every noise is a risk.** The ping, sprinting, and picking up a shard all pull the creature to where you made them. Walking is silent.
-- **Find 3 shards** (always in dead ends), then reach the exit. The last shard makes it hear you from anywhere and speed up.
+- **Find 3 shards** (crystals, in dead ends), then reach the hatch in the far corner. It is shut until you have them all, then it is thrown open and light pours out of it. The last shard makes it hear you from anywhere and speed up.
 - **Your heartbeat is the danger meter.** It quickens, the screen pulses red and the lights flicker as it closes in.
-- **The maze has rooms.** Three open halls with a pillar in the middle: no corners to hide in, but room to run circles. One shard always sits in a room corner. An echoing room tone swells in as you walk in.
+- **The maze has rooms.** Three open halls with a pillar in the middle: no corners to hide in, but room to run circles. One shard always sits in a room corner. Candles burn along their walls, and an echoing room tone swells in as you walk in. Candlelight is the one light it can't hide from: you'll see it if it walks through.
 - **You feel your own walk.** The camera bobs and sways with every step, and sprinting makes it heave; footsteps land in time with it.
 - **Headphones recommended.** Its footsteps, growls and the exit's unlock sound are positioned in stereo.
 
@@ -52,12 +55,16 @@ To update later: `cd EchoChamber; git pull`
 
 ## Project layout
 ```
-EchoChamber.pde      the whole game
+EchoChamber.pde      game logic, sound, the creature
+Render.pde           textured maze, per-vertex lighting, props (supports, rubble, candles, hatch, shards)
+UI.pde               title, HUD, end screens
+data/tex/            the five textures (256 px, seamless)
 data/sfx/            26 sound files (44.1 kHz mono WAV)
 data/creature/       the animated monster, baked from a skinned glTF (mesh + texture)
 data/face.png        the face hung on its head (transparent PNG, optional)
 tools/audio/         scripts and spec used to make/convert/level/slice the sounds
 tools/model/         bake_creature.py: skeletal animation -> per-frame vertices
+tools/textures/      make_tiles.py: generated images -> seamless, levelled tiles
 docs/                screenshots
 ```
 
@@ -68,7 +75,7 @@ All gameplay constants sit at the top of `EchoChamber.pde` (maze size, speeds, h
 - No audio device: the game runs silently, without warning.
 - The creature's walk cycle is baked at 72 frames; its head tilts but the face photo stays axis-aligned to the body.
 - The mix was levelled by measurement; it needs a human listen.
-- Written for Processing's P3D renderer, tested on Windows with Processing 4.5.
+- Written for Processing's P3D renderer, tested on Windows with Processing 4.5. The window is a fixed 1024x768; it ran at about 55 fps on the test laptop.
 
 ## License
 Code: MIT (see `LICENSE`). The creature model is CC BY 4.0; sounds and the face image have their own terms. See `CREDITS.md`.

@@ -1,5 +1,5 @@
 // ============================================================
-//  ECHO CHAMBER 3D v4 — it is blind, it hunts by sound
+//  ECHO CHAMBER 3D v5 — it is blind, it hunts by sound
 //  WASD move · SHIFT sprint · ←→↑↓ look · SPACE ping · R new maze
 // ============================================================
 
@@ -27,7 +27,6 @@ final float SONAR_MAX    = 420;    // also how far away it hears the ping
 final float SONAR_SPEED  = 10;
 final int   SONAR_CD_FRM = 80;
 
-final float WALL_MIN_LIT = 0.12;
 final float WALL_FADE    = 0.985;
 final float SR           = 44100;  // audio sample rate of data/sfx
 
@@ -61,6 +60,7 @@ float heartTimer = 0, pulse = 0, fear = 0;
 int dieT = 0;
 
 PImage vignette;
+PImage tWall, tFloor, tCeil, tTiles, tWood;   // data/tex: generated, made seamless by tools/textures
 PImage face;               // data/face.png; falls back to a plain head if missing
 float[] sPing, sHeart, sGrowl, sScreech, sShard, sUnlock, sHunt, sReveal, sPant, sCreak, sChain;
 float[][] sStep = new float[6][], sEStep = new float[6][];  // takes, so repeats don't sound copied
@@ -85,11 +85,16 @@ int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being ca
 
 // ------------------------------------------------------------
 void setup() {
-  size(800, 600, P3D);
+  size(1024, 768, P3D);
   loadSounds();
   vignette = makeVignette();
   face = loadImage("face.png");
   textureMode(NORMAL);
+  textureWrap(REPEAT);
+  tWall = loadImage("tex/wall.png");   tFloor = loadImage("tex/floor.png");
+  tCeil = loadImage("tex/ceiling.png"); tTiles = loadImage("tex/tiles.png");
+  tWood = loadImage("tex/wood.png");
+  loadFonts();
   ((PGraphicsOpenGL) g).textureSampling(2);  // nearest: crisp PSX texels
   loadCreature();
   generateMaze();
@@ -138,6 +143,7 @@ void generateMaze() {
     }
   }
   carveRooms();
+  placeProps();
 }
 
 // Knocks out the walls inside a few 2x2 or 3x3-cell blocks. The maze stays connected (it only gains loops),
@@ -214,6 +220,10 @@ void reset() {
   fear = 0;
   dieT = 0;
   phantomT = 900;
+  playFrames = 0;
+  pings = 0;
+  walked = 0;
+  toastT = 0;
 
   kW = kS = kA = kD = kShift = false;
   kLeft = kRight = kUp = kDown = false;
@@ -336,7 +346,10 @@ void pickWanderTarget() {
 // Any noise within range pulls it to where the noise was made
 void hearNoise(float x, float z, float range) {
   if (state != 1 || dist(x, z, ex, ez) > range) return;
-  if (eState == 0) playAt(sGrowl, ex, ez, CELL * 14, 0.8);  // you hear it notice
+  if (eState == 0) {
+    playAt(sGrowl, ex, ez, CELL * 14, 0.8);  // you hear it notice
+    if (toastT <= 0) toast("IT HEARD THAT");
+  }
   if (eState < 2) eState = 1;
   etx = x;
   etz = z;
@@ -352,19 +365,14 @@ void draw() {
   render3D();
   drawHUD2D();
 
-  if (state == 0) drawOverlay("ECHO CHAMBER",
-      "It is blind. It hunts by sound.\n"
-    + "Anything your ping can reach can hear it. Sprinting is loud. Walking is silent.\n"
-    + "Find " + shardsNeeded + " shards, then find the exit.\n\n"
-    + "WASD move · SHIFT sprint · ←→ turn · ↑↓ look · SPACE ping · headphones on\n\n"
-    + "SPACE to begin",
-      color(180, 220, 255));
-  else if (state == 2) drawOverlay("YOU ESCAPED", "R for a new maze", color(120, 255, 170));
-  else if (state == 3) drawOverlay("IT FOUND YOU", "R for a new maze", color(255, 90, 110));
+  if (state == 0) drawTitleScreen();
+  else if (state == 2) drawEndScreen(true);
+  else if (state == 3) drawEndScreen(false);
 }
 
 void update() {
   if (state == 4) { updateDeath(); return; }
+  playFrames++;
 
   movePlayer();
   updateSonar();
@@ -430,6 +438,7 @@ void movePlayer() {
 
   // One footfall every PI of phase: tied to distance actually walked, so a wall stops the steps too
   float moved = dist(ox, oz, px, pz);
+  walked += moved;
   bobPhase += moved * 0.04;
   bobAmp = lerp(bobAmp, moved > 0.1 ? (sprint ? 1 : 0.55) : 0, 0.12);
   int stepNo = int(bobPhase / PI);
@@ -470,7 +479,6 @@ void updateSonar() {
   for (int gzi = 0; gzi < GH; gzi++) {
     for (int gxi = 0; gxi < GW; gxi++) {
       int idx = gzi * GW + gxi;
-      if (wallGrid[idx] == 0) continue;
       float d = d3(px, EYE_H, pz, gxi * CELL + CELL * 0.5, WALL_H * 0.5, gzi * CELL + CELL * 0.5);
       if (d > r0 && d < r1) litGrid[idx] = 1.0;
     }
@@ -546,6 +554,7 @@ void updateShards() {
     shards.remove(i);
     collected++;
     play(sShard, 0.8, 0);
+    toast(collected == shardsNeeded ? "THE HATCH IS OPEN. IT HEARD THAT." : "SHARD " + collected + " OF " + shardsNeeded);
     if (collected == shardsNeeded) {
       // The exit opens with a sound from its direction, and it hears that too
       enraged = true;
@@ -573,103 +582,6 @@ void updateDeath() {
 }
 
 // ------------------------------------------------------------
-void render3D() {
-  float fwdX = sin(pyaw) * cos(ppitch);
-  float fwdY = sin(ppitch);
-  float fwdZ = -cos(pyaw) * cos(ppitch);
-
-  float shake = state == 4 ? 2.5 : 0;
-  float amp = state == 4 ? 0 : bobAmp;
-  float sway = sin(bobPhase) * 1.7 * amp;                       // side to side, once per two steps
-  float bob  = sin(bobPhase * 2) * 3.2 * amp + sin(frameCount * 0.03) * 0.25;  // up/down each step, plus breathing
-  float roll = sin(bobPhase) * 0.035 * amp;
-  float cx0 = px + cos(pyaw) * sway + random(-shake, shake);
-  float cz0 = pz + sin(pyaw) * sway;
-  float cy0 = EYE_H + bob + random(-shake, shake);
-  // up vector rolled about the view direction (Rodrigues, view is unit length)
-  float upX = -fwdZ * sin(roll), upY = cos(roll), upZ = fwdX * sin(roll);  // roll is tiny, so the first-order form is enough
-
-  perspective(PI / 3.0, width / (float)height, 1.0, 3000);
-  camera(cx0, cy0, cz0,
-         cx0 + fwdX * 100, cy0 + fwdY * 100, cz0 + fwdZ * 100,
-         upX, upY, upZ);
-
-  noStroke();
-
-  // When it is near, the faint glow around you stutters and the walls turn cold-red
-  float glow = (fear > 0.4 && random(1) < fear * 0.25) ? 0.35 : 1;
-
-  for (int gzi = 0; gzi < GH; gzi++) {
-    for (int gxi = 0; gxi < GW; gxi++) {
-      int idx = gzi * GW + gxi;
-      if (wallGrid[idx] == 0) continue;
-
-      float cx = gxi * CELL + CELL * 0.5;
-      float cz = gzi * CELL + CELL * 0.5;
-      float hDist = dist(px, pz, cx, cz);
-
-      float b = WALL_MIN_LIT;
-      if (hDist < CELL * 1.5) {
-        b = max(b, map(hDist, CELL * 0.3, CELL * 1.5, 0.5, WALL_MIN_LIT) * glow);
-      }
-      b = max(b, litGrid[idx]);
-
-      pushMatrix();
-      translate(cx, WALL_H * 0.5, cz);
-      fill(140 * b + 60 * fear * b, 200 * b * (1 - 0.5 * fear), 255 * b * (1 - 0.6 * fear));
-      box(CELL, WALL_H, CELL);
-      popMatrix();
-    }
-  }
-
-  // Exit: grey while locked, green once every shard is taken
-  boolean open = collected == shardsNeeded;
-  float gb = gLit;
-  if (open && dist(px, pz, gx, gz) < CELL * 2.5) gb = max(gb, 0.6);
-  if (gb > 0.01) {
-    pushMatrix();
-    translate(gx, EYE_H, gz);
-    if (open) fill(120 * gb, 255 * gb, 170 * gb);
-    else fill(70 * gb, 80 * gb, 90 * gb);
-    sphere(14);
-    popMatrix();
-  }
-
-  for (float[] s : shards) {
-    float sb = max(s[2], map(constrain(dist(px, pz, s[0], s[1]), CELL, CELL * 2), CELL, CELL * 2, 0.8, 0));
-    if (sb < 0.01) continue;
-    pushMatrix();
-    translate(s[0], EYE_H + sin(frameCount * 0.05) * 3, s[1]);
-    rotateY(frameCount * 0.03);
-    rotateX(QUARTER_PI);
-    fill(200 * sb, 230 * sb, 255 * sb);
-    box(8);
-    popMatrix();
-  }
-
-  // What the ping saw: a frozen afterimage. The real one has already moved.
-  if (eLit > 0.01) drawStalker(elx, elz, eLit, eLit, elPhase);
-
-  // The real one: only its eyes in the dark, and only when close
-  float edist = dist(px, pz, ex, ez);
-  if (state == 4) drawStalker(ex, ez, 0.35, 1, cPhase);  // dark silhouette, only the eyes burn
-  else if (edist < CELL * 3 && frameCount % 140 > 7) {
-    drawStalker(ex, ez, 0, map(edist, CELL * 3, CELL, 0.05, 1), cPhase);
-  }
-
-  if (sonarActive) {
-    pushMatrix();
-    translate(px, EYE_H, pz);
-    noFill();
-    float a = map(sonarR, 0, SONAR_MAX, 150, 0);
-    stroke(100, 180, 255, a);
-    strokeWeight(2);
-    drawWireSphere(sonarR, 24);
-    popMatrix();
-    noStroke();
-  }
-}
-
 void loadCreature() {
   byte[] raw = loadBytes("creature/creature.mesh");
   cTex = loadImage("creature/creature.png");
@@ -743,82 +655,6 @@ void drawWireSphere(float r, int seg) {
     endShape();
     popMatrix();
   }
-}
-
-// ------------------------------------------------------------
-void drawHUD2D() {
-  hint(DISABLE_DEPTH_TEST);
-  camera(width / 2.0, height / 2.0, (height / 2.0) / tan(PI * 30.0 / 180.0),
-         width / 2.0, height / 2.0, 0,
-         0, 1, 0);
-
-  // Darkness closes in at the edges; the heartbeat pulses it red
-  tint(0, 0, 0, 255);
-  image(vignette, 0, 0, width, height);
-  if (pulse > 0.02) {
-    tint(150, 0, 0, pulse * 170);
-    image(vignette, 0, 0, width, height);
-  }
-  noTint();
-
-  if (state == 4 && dieT < 4) {
-    fill(255, 220);
-    rect(0, 0, width, height);
-  }
-
-  stroke(255, 100);
-  strokeWeight(1);
-  line(width/2 - 5, height/2, width/2 + 5, height/2);
-  line(width/2, height/2 - 5, width/2, height/2 + 5);
-  noStroke();
-
-  if (state == 1) {
-    textSize(12);
-    textAlign(LEFT, TOP);
-    if (collected < shardsNeeded) {
-      fill(170, 200, 230, 200);
-      text("SHARDS " + collected + " / " + shardsNeeded, 12, 12);
-    } else {
-      fill(120, 255, 170);
-      text("THE EXIT IS OPEN. IT KNOWS.", 12, 12);
-    }
-
-    textAlign(RIGHT, TOP);
-    if (sonarActive) {
-      fill(100, 180, 255);
-      text("PING", width - 12, 12);
-    } else if (sonarCD > 0) {
-      fill(90);
-      text("recharge " + nf(map(sonarCD, 0, SONAR_CD_FRM, 0, 1), 1, 1), width - 12, 12);
-    } else {
-      fill(120, 255, 170);
-      text("READY", width - 12, 12);
-    }
-
-    if (stamina < 1) {
-      fill(winded ? color(255, 80, 80, 180) : color(200, 200, 200, 120));
-      rect(width / 2 - 60, height - 20, 120 * stamina, 3);
-    }
-  }
-  hint(ENABLE_DEPTH_TEST);
-}
-
-void drawOverlay(String title, String sub, color c) {
-  hint(DISABLE_DEPTH_TEST);
-  camera(width / 2.0, height / 2.0, (height / 2.0) / tan(PI * 30.0 / 180.0),
-         width / 2.0, height / 2.0, 0,
-         0, 1, 0);
-  noStroke();
-  fill(0, 200);
-  rect(0, 0, width, height);
-  textAlign(CENTER, CENTER);
-  fill(c);
-  textSize(40);
-  text(title, width / 2, height / 2 - 80);
-  fill(220);
-  textSize(13);
-  text(sub, width / 2, height / 2 + 20);
-  hint(ENABLE_DEPTH_TEST);
 }
 
 PImage makeVignette() {
@@ -948,6 +784,7 @@ void keyPressed() {
     else if (state == 1 && !sonarActive && sonarCD <= 0) {
       sonarActive = true;
       sonarR = 0;
+      pings++;
       play(sPing, 0.7, 0);
       hearNoise(px, pz, SONAR_MAX);
     }
