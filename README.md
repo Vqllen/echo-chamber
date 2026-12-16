@@ -16,7 +16,7 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 - **Your heartbeat is the danger meter.** It quickens, the screen pulses red and the lights flicker as it closes in.
 - **The maze has rooms.** Three open halls with a pillar in the middle: no corners to hide in, but room to run circles. One shard always sits in a room corner. Candles burn along their walls, and an echoing room tone swells in as you walk in. Candlelight is the one light it can't hide from: you'll see it if it walks through.
 - **You feel your own walk.** The camera bobs and sways with every step, and sprinting makes it heave; footsteps land in time with it.
-- **No panic button.** A new maze is only in the menu, and the menu won't open within about 5 cells of it (wider than the red pulse). Press again within 1.5 s while it is that close and it hears you fumbling: it learns exactly where you are and moves 2% faster, stacking, for the rest of the maze.
+- **No panic button.** A new maze is only in the menu, and the menu won't open within about 7 cells of it (wider than the red pulse). Press again within 1.5 s while it is that close and it hears you fumbling: it learns exactly where you are and moves 2% faster, stacking, for the rest of the maze.
 - **Headphones recommended.** Its footsteps, growls and the exit's unlock sound are positioned in stereo.
 
 ### The creature
