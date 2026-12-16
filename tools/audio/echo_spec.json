@@ -1,0 +1,204 @@
+{
+ "sounds": [
+  {
+   "name": "ping",
+   "recipe": {
+    "name": "ping",
+    "says": "a struck wine glass ringing in a huge stone hall",
+    "space": "cathedral",
+    "layers": [
+     {
+      "sound": "note/wine_glass",
+      "pitch": -5,
+      "cut": [
+       0,
+       1.6
+      ],
+      "decay": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "heart",
+   "sound": "heart/beat",
+   "events": 1
+  },
+  {
+   "name": "step",
+   "sound": "step/stone",
+   "n": 6
+  },
+  {
+   "name": "growl",
+   "recipe": {
+    "name": "growl",
+    "says": "a deep inhuman growl echoing in a corridor",
+    "space": "hall",
+    "layers": [
+     {
+      "sound": "bear/growl",
+      "pitch": -5,
+      "cut": [
+       0,
+       2.6
+      ],
+      "fade_out": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "name": "screech",
+   "recipe": {
+    "name": "screech",
+    "says": "a slowed inhuman scream with a growl under it",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "scream/person",
+      "pitch": -6
+     },
+     {
+      "sound": "bear/growl",
+      "pitch": -3,
+      "cut": [
+       0,
+       2.2
+      ],
+      "gain": -5,
+      "fade_out": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "shard",
+   "recipe": {
+    "name": "shard",
+    "says": "glass shards tinkling, slowed, in a stone hall",
+    "space": "hall",
+    "layers": [
+     {
+      "sound": "glass/break",
+      "pitch": -10,
+      "gain": -2
+     }
+    ]
+   }
+  },
+  {
+   "name": "pant",
+   "sound": "breath/pant"
+  },
+  {
+   "name": "creak",
+   "sound": "door/creak"
+  },
+  {
+   "name": "chain",
+   "recipe": {
+    "name": "chain",
+    "says": "a metal chain rattled far away",
+    "space": "hall",
+    "layers": [
+     {
+      "sound": "chain/rattle",
+      "pitch": -4,
+      "lowpass": 2500
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_1",
+   "recipe": {
+    "name": "estep0",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 0,
+      "pitch": -9
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_2",
+   "recipe": {
+    "name": "estep1",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 1,
+      "pitch": -9
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_3",
+   "recipe": {
+    "name": "estep2",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 2,
+      "pitch": -9
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_4",
+   "recipe": {
+    "name": "estep3",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 3,
+      "pitch": -9
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_5",
+   "recipe": {
+    "name": "estep4",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 4,
+      "pitch": -9
+     }
+    ]
+   }
+  },
+  {
+   "name": "estep_6",
+   "recipe": {
+    "name": "estep5",
+    "says": "a slow heavy footstep on stone",
+    "space": "room",
+    "layers": [
+     {
+      "sound": "step/stone",
+      "seed": 5,
+      "pitch": -9
+     }
+    ]
+   }
+  }
+ ]
+}

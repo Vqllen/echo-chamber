@@ -1,0 +1,11 @@
+# Processing build output
+/build/
+/applet/
+/out/
+*.class
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+__pycache__/
