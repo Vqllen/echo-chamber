@@ -86,6 +86,7 @@ int lastStep = 0;
 // Rooms carved out of the maze, as tile rectangles {x0, z0, x1, z1}
 ArrayList<int[]> rooms = new ArrayList<int[]>();
 
+boolean ctrlDown = false;  // held: ignore the keyboard's auto-repeat so a held Ctrl toggles once
 boolean kW, kS, kA, kD, kLeft, kRight, kUp, kDown, kShift;
 int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught · 5 paused
 int menuSel = 0;
@@ -816,10 +817,10 @@ void keyPressed() {
   if (keyCode == UP)    kUp    = true;
   if (keyCode == DOWN)  kDown  = true;
   if (keyCode == SHIFT) kShift = true;
+  if (keyCode == CONTROL) { if (!ctrlDown && state == 1) crouch = !crouch; ctrlDown = true; }
 
   if (key == ' ') {
     if (state == 0) state = 1;
-    else if (state == 1) crouch = !crouch;
   }
   if ((key == 'r' || key == 'R') && state != 1 && state != 4) {   // mid-game, a new maze is only in the menu
     generateMaze();
@@ -879,4 +880,5 @@ void keyReleased() {
   if (keyCode == UP)    kUp    = false;
   if (keyCode == DOWN)  kDown  = false;
   if (keyCode == SHIFT) kShift = false;
+  if (keyCode == CONTROL) ctrlDown = false;
 }
