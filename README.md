@@ -17,6 +17,7 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 - **The maze has rooms.** Three open halls with a pillar in the middle: no corners to hide in, but room to run circles. One shard always sits in a room corner. Candles burn along their walls, and an echoing room tone swells in as you walk in. Candlelight is the one light it can't hide from: you'll see it if it walks through.
 - **You feel your own walk.** The camera bobs and sways with every step, and sprinting makes it heave; footsteps land in time with it.
 - **Ctrl crouches.** Slow, no sprinting, and it can't feel you nearby. But every moment within its reach adds up: about 3 s in all and it finds you anyway, and that takes 10 s out of its reach to wear off. Halfway there it stops and listens. Touching it still kills you, so crouching won't get you past it in a corridor.
+- **Left-click throws a stone.** Where it lands, it goes, so you can send it down the wrong corridor. You carry up to 3 and pick them out of rubble piles by walking over them (one per pile). Throw at the same spot twice within 10 seconds and it doesn't fall for it.
 - **No panic button.** A new maze is only in the menu, and the menu won't open within about 7 cells of it (wider than the red pulse). Press again within 1.5 s while it is that close and it hears you fumbling: it learns exactly where you are and moves 2% faster, stacking, for the rest of the maze.
 - **Headphones recommended.** Its footsteps, growls and the exit's unlock sound are positioned in stereo.
 
@@ -33,6 +34,7 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 | W A S D | move (silent) |
 | Shift | sprint (loud, drains stamina) |
 | Mouse | look |
+| Left-click | throw a stone |
 | Space | start / ping |
 | Ctrl | crouch (toggle) |
 | Esc or P | menu: resume, new maze, quit |

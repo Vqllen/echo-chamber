@@ -24,6 +24,11 @@ final float CROUCH_SPEED = WALK_SPEED * 0.45;
 final float CROUCH_DROP  = 18;          // how far your eyes drop when you crouch
 final int   EXPOSE_FRAMES = 180;        // 3 s crouched within its reach and it finds you anyway
 final int   EXPOSE_DRAIN  = 600;        // ...and that 3 s budget takes 10 s to refill
+final int   STONE_MAX    = 3;
+final float STONE_NOISE  = CELL * 8;    // it hears a stone land this far away
+final float STONE_SPEED  = 8;
+final float STONE_G      = 0.35;
+final int   FOOL_FRAMES  = 600;         // the same spot twice within 10 s and it doesn't fall for it
 final float MENU_LOCK_R  = CELL * 7;    // this close the menu won't open (the red pulse starts at 4 cells)
 final int   SPAM_FRAMES  = 90;          // a second refused press within this many frames gives you away
 final float SPRINT_NOISE = CELL * 2.5;
@@ -71,6 +76,7 @@ PImage vignette;
 PImage tWall, tFloor, tCeil, tTiles, tWood;   // data/tex: generated, made seamless by tools/textures
 PImage face;               // data/face.png; falls back to a plain head if missing
 float[] sPing, sHeart, sGrowl, sScreech, sShard, sUnlock, sHunt, sReveal, sPant, sCreak, sChain;
+float[][] sStone = new float[3][];
 float[][] sStep = new float[6][], sEStep = new float[6][];  // takes, so repeats don't sound copied
 Clip bed, roomTone, breath;
 int phantomT = 0;          // frames until the next false-alarm sound
@@ -97,6 +103,10 @@ int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being ca
 int menuSel = 0;
 int lastDeny = -9999;      // frame of the last refused menu press
 float enemyBoost = 0;
+int stones = 1;
+ArrayList<float[]> thrown = new ArrayList<float[]>();   // {x, y, z, vx, vy, vz, hits}
+float lureX = -9999, lureZ = -9999;
+int lureF = -99999;
 boolean crouch = false;
 float crouchH = 0;         // 0 standing .. 1 crouched, eased
 float exposure = 0;        // 0..1: how close it is to noticing you while you hide
@@ -247,6 +257,9 @@ void reset() {
   menuSel = 0;
   lastDeny = -9999;
   enemyBoost = 0;
+  stones = 1;
+  thrown.clear();
+  lureF = -99999;
   crouch = false;
   crouchH = 0;
   exposure = 0;
@@ -406,6 +419,7 @@ void update() {
   updateSonar();
   updateEnemy();
   updateShards();
+  updateStones();
 
   if (gLit > 0) { gLit *= WALL_FADE; if (gLit < 0.005) gLit = 0; }
   if (eLit > 0) { eLit *= WALL_FADE; if (eLit < 0.005) eLit = 0; }
@@ -706,6 +720,7 @@ void loadSounds() {
   sPant    = loadSfx("pant");
   sCreak   = loadSfx("creak");
   sChain   = loadSfx("chain");
+  for (int i = 0; i < 3; i++) sStone[i] = loadSfx("stone_" + (i + 1));
   for (int i = 0; i < 6; i++) {
     sStep[i]  = loadSfx("boot_" + (i + 1));   // your boots
     sEStep[i] = loadSfx("claw_" + (i + 1));   // its wet claws
@@ -881,4 +896,56 @@ void mouseTurn() {
   win.warpPointer(cx, cy);
   mouseX = cx;     // the warp's own move event may come late: don't count the same movement twice
   mouseY = cy;
+}
+
+// ------------------------------------------------------------
+//  Stones: picked up from rubble, thrown with the left button.
+//  Where one lands, it goes. The same trick on the same spot twice in a row, it doesn't.
+// ------------------------------------------------------------
+void mousePressed() {
+  if (mouseButton != LEFT || state != 1 || stones <= 0) return;
+  stones--;
+  float h = cos(ppitch) * STONE_SPEED;
+  float ax = px + sin(pyaw) * 10, az = pz - cos(pyaw) * 10;   // leaves your hand a little ahead of your eyes
+  if (isWall(ax, az)) { ax = px; az = pz; }
+  thrown.add(new float[]{ax, EYE_H + crouchH * CROUCH_DROP + 4, az,
+                         sin(pyaw) * h, sin(ppitch) * STONE_SPEED - 2.5, -cos(pyaw) * h, 0});
+}
+
+void updateStones() {
+  // walk past rubble to pick a stone out of it, once per pile
+  for (float[] r : rocks) {
+    if (stones >= STONE_MAX) break;
+    if (r[9] > 0 && dist(px, pz, r[0], r[1]) < 24) {
+      r[9] = 0;
+      stones++;
+      play(anyTake(sStone), 0.08, 0);
+      if (toastT <= 0) toast("STONE  " + stones + " / " + STONE_MAX);
+    }
+  }
+  for (int i = thrown.size() - 1; i >= 0; i--) {
+    float[] t = thrown.get(i);
+    boolean hit = false;
+    if (isWall(t[0] + t[3], t[2])) { t[3] *= -0.4; hit = true; } else t[0] += t[3];
+    if (isWall(t[0], t[2] + t[5])) { t[5] *= -0.4; hit = true; } else t[2] += t[5];
+    t[1] += t[4];
+    t[4] += STONE_G;
+    if (t[1] < 3) { t[1] = 3; t[4] = abs(t[4]) * 0.3; hit = true; }
+    if (t[1] > WALL_H - 2) {
+      t[1] = WALL_H - 2;
+      t[4] = -abs(t[4]) * 0.3;
+      t[3] *= 0.5; t[5] *= 0.5;
+      hit = true;
+    }
+    if (hit && t[6]++ == 0) stoneLands(t[0], t[2]);   // the first hit is the loud one; the clip has the skitter
+    if (t[6] > 4 && abs(t[3]) + abs(t[5]) < 0.3) thrown.remove(i);
+  }
+}
+
+void stoneLands(float x, float z) {
+  playAt(anyTake(sStone), x, z, CELL * 12, 1.0);
+  boolean sameTrick = dist(x, z, lureX, lureZ) < CELL * 2.5 && frameCount - lureF < FOOL_FRAMES;
+  lureX = x; lureZ = z; lureF = frameCount;
+  if (!sameTrick) hearNoise(x, z, STONE_NOISE);
+  else if (dist(x, z, ex, ez) < STONE_NOISE && toastT <= 0) toast("IT DIDN'T FALL FOR IT");
 }

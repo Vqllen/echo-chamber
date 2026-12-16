@@ -135,7 +135,7 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"MOUSE", "look"}, {"SPACE", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"MOUSE", "look"}, {"LMB", "throw"}, {"SPACE", "ping"}, {"CTRL", "crouch"}, {"ESC", "menu"}}, uiH * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);
@@ -190,12 +190,24 @@ void drawHUD2D() {
       text("THE HATCH IS OPEN. RUN.", 24, 28);
     }
 
+    // stones, under the shards: filled dots for the ones you hold
+    textFont(fMono, 12);
+    textAlign(LEFT, CENTER);
+    fill(150, 170, 195, 200);
+    text("STONES", 24, 50);
+    for (int i = 0; i < STONE_MAX; i++) {
+      if (i < stones) { fill(200, 190, 170); noStroke(); }
+      else { noFill(); stroke(150, 160, 180, 130); strokeWeight(1.2); }
+      ellipse(92 + i * 22, 50, 8, 8);
+      noStroke();
+    }
+
     // how much faster your fumbling has made it
     if (enemyBoost > 0) {
       textFont(fMono, 11);
       textAlign(LEFT, CENTER);
       fill(255, 90, 90, 200);
-      text("IT MOVES " + round(enemyBoost * 100) + "% FASTER", 24, 50);
+      text("IT MOVES " + round(enemyBoost * 100) + "% FASTER", 24, 72);
     }
 
     // crouched, bottom left: turns red as it gets close to noticing you

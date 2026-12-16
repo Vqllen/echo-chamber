@@ -85,6 +85,21 @@ void render3D() {
     popMatrix();
   }
 
+  for (float[] t : thrown) {
+    int c = shade(t[0], t[1], t[2], 0, -1, 0, 0);
+    fill(red(c) * 0.55, green(c) * 0.55, blue(c) * 0.55);
+    pushMatrix();
+    translate(t[0], t[1], t[2]);
+    rotateY(t[0] * 0.2);
+    rotateX(t[2] * 0.2);
+    scale(1, 0.75, 1.2);
+    sphereDetail(4);      // a few facets: a rough low-poly pebble
+    sphere(1.8);
+    sphereDetail(30);
+    popMatrix();
+  }
+  noTint();
+
   // What the ping saw: a frozen afterimage. The real one has already moved.
   if (eLit > 0.01) drawStalker(elx, elz, eLit, eLit, elPhase);
 
@@ -233,9 +248,10 @@ void placeProps() {
       float along = random(-0.35, 0.35) * CELL;
       float rx = cx + d[0] * (CELL / 2 - 9) + (d[0] == 0 ? along : 0);
       float rz = cz + d[1] * (CELL / 2 - 9) + (d[1] == 0 ? along : 0);
-      float[] r = new float[9];
+      float[] r = new float[10];
       r[0] = rx; r[1] = rz; r[2] = random(TWO_PI);
       for (int q = 3; q < 9; q++) r[q] = random(2.5, 6);
+      r[9] = 1;   // one loose stone to pick up
       rocks.add(r);
     }
   }
