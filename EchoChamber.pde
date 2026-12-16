@@ -4,6 +4,8 @@
 // ============================================================
 
 import javax.sound.sampled.*;
+import java.nio.*;
+import processing.opengl.*;
 
 final int   MAZE_N       = 7;
 final int   CELL         = 70;
@@ -19,6 +21,7 @@ final float ENEMY_HUNT   = 2.6;    // faster than walking, slower than sprinting
 final float SENSE_R      = CELL * 1.8;  // this close it finds you without sound
 final float SPRINT_NOISE = CELL * 2.5;
 final int   SHARDS       = 3;
+final float FACE_Z       = 3.5;    // how far in front of the head centre the face hangs
 
 final float SONAR_MAX    = 420;    // also how far away it hears the ping
 final float SONAR_SPEED  = 10;
@@ -54,7 +57,6 @@ int sonarCD = 0;
 
 float stamina = 1;
 boolean winded = false;
-int pStepTimer = 0;
 float heartTimer = 0, pulse = 0, fear = 0;
 int dieT = 0;
 
@@ -62,8 +64,21 @@ PImage vignette;
 PImage face;               // data/face.png; falls back to a plain head if missing
 float[] sPing, sHeart, sGrowl, sScreech, sShard, sUnlock, sHunt, sReveal, sPant, sCreak, sChain;
 float[][] sStep = new float[6][], sEStep = new float[6][];  // takes, so repeats don't sound copied
-Clip bed;
+Clip bed, roomTone, breath;
 int phantomT = 0;          // frames until the next false-alarm sound
+
+// Creature: skeletal animation baked into per-frame vertex positions (tools/model/bake_creature.py)
+float[] cUV, cPos, cHead;  // uv, positions [frame][vertex][xyz], head centre per frame
+int cFrames, cVerts;
+PImage cTex;
+float cPhase = 0, elPhase = 0;   // animation frame now / when the ping saw it
+
+// Camera bob: phase advances with distance walked, one footfall every PI
+float bobPhase = 0, bobAmp = 0, roomVol = 0;
+int lastStep = 0;
+
+// Rooms carved out of the maze, as tile rectangles {x0, z0, x1, z1}
+ArrayList<int[]> rooms = new ArrayList<int[]>();
 
 boolean kW, kS, kA, kD, kLeft, kRight, kUp, kDown, kShift;
 int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught
@@ -75,6 +90,8 @@ void setup() {
   vignette = makeVignette();
   face = loadImage("face.png");
   textureMode(NORMAL);
+  ((PGraphicsOpenGL) g).textureSampling(2);  // nearest: crisp PSX texels
+  loadCreature();
   generateMaze();
   reset();
 }
@@ -120,6 +137,34 @@ void generateMaze() {
       stack.add(new int[]{nx, nz});
     }
   }
+  carveRooms();
+}
+
+// Knocks out the walls inside a few 2x2 or 3x3-cell blocks. The maze stays connected (it only gains loops),
+// and the big ones keep a pillar in the middle to circle around.
+void carveRooms() {
+  rooms.clear();
+  for (int tries = 0; tries < 80 && rooms.size() < 3; tries++) {
+    int w = 2 + int(random(2)), h = 2 + int(random(2));  // cells
+    int cx = int(random(MAZE_N - w + 1)), cz = int(random(MAZE_N - h + 1));
+    if (cx == 0 && cz == 0) continue;                           // start cell
+    if (cx + w == MAZE_N && cz + h == MAZE_N) continue;         // exit cell
+    int x0 = 2 * cx + 1, z0 = 2 * cz + 1, x1 = 2 * (cx + w) - 1, z1 = 2 * (cz + h) - 1;
+    boolean clash = false;
+    for (int[] r : rooms) if (x0 <= r[2] + 3 && x1 >= r[0] - 3 && z0 <= r[3] + 3 && z1 >= r[1] - 3) clash = true;
+    if (clash) continue;
+    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) wallGrid[z * GW + x] = 0;
+    int spawn = MAZE_N | 1;                                     // where the creature starts
+    int px_ = 2 * cx + w, pz_ = 2 * cz + h;
+    if (!(px_ == spawn && pz_ == spawn)) wallGrid[pz_ * GW + px_] = 1;
+    rooms.add(new int[]{x0, z0, x1, z1});
+  }
+}
+
+boolean inRoom(float x, float z) {
+  int tx = int(x / CELL), tz = int(z / CELL);
+  for (int[] r : rooms) if (tx >= r[0] && tx <= r[2] && tz >= r[1] && tz <= r[3]) return true;
+  return false;
 }
 
 void reset() {
@@ -146,6 +191,8 @@ void reset() {
   linger = 0;
   enraged = false;
   stepAcc = 0;
+  cPhase = 0;
+  elPhase = 0;
   enemyPath.clear();
   pickWanderTarget();
 
@@ -159,7 +206,9 @@ void reset() {
 
   stamina = 1;
   winded = false;
-  pStepTimer = 0;
+  bobPhase = 0;
+  bobAmp = 0;
+  lastStep = 0;
   heartTimer = 0;
   pulse = 0;
   fear = 0;
@@ -187,7 +236,19 @@ void placeShards() {
     }
   }
   java.util.Collections.shuffle(ends);
-  for (int i = 0; i < min(SHARDS, ends.size()); i++) {
+  // One shard sits in a corner of a room: open ground, nowhere to hide
+  ArrayList<int[]> corners = new ArrayList<int[]>();
+  for (int[] r : rooms) for (int k = 0; k < 4; k++) {
+    int x = (k % 2 == 0) ? r[0] : r[2], z = (k < 2) ? r[1] : r[3];
+    if (x + z >= 6 && !(x == GW - 2 && z == GH - 2)) corners.add(new int[]{x, z});
+  }
+  int fromEnds = SHARDS;
+  if (!corners.isEmpty()) {
+    int[] c = corners.get(int(random(corners.size())));
+    shards.add(new float[]{(c[0] + 0.5) * CELL, (c[1] + 0.5) * CELL, 0});
+    fromEnds--;
+  }
+  for (int i = 0; i < min(fromEnds, ends.size()); i++) {
     shards.add(new float[]{(ends.get(i)[0] + 0.5) * CELL, (ends.get(i)[1] + 0.5) * CELL, 0});
   }
 }
@@ -262,9 +323,10 @@ ArrayList<PVector> pathTo(float tx, float tz) {
 // Wanders, but drifts your way: best of 3 random cells by distance to you
 void pickWanderTarget() {
   float best = Float.MAX_VALUE;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 6; i++) {
     float cx = (int(random(MAZE_N)) * 2 + 1.5) * CELL;
     float cz = (int(random(MAZE_N)) * 2 + 1.5) * CELL;
+    if (isWall(cx, cz)) continue;
     float d = dist(cx, cz, px, pz);
     if (d < best) { best = d; etx = cx; etz = cz; }
   }
@@ -321,6 +383,11 @@ void update() {
     pulse = fear;
   }
 
+  // Room tone swells in when you walk into a room; its breath comes up as it nears
+  roomVol = lerp(roomVol, inRoom(px, pz) ? 1 : 0, 0.03);
+  setClip(roomTone, roomVol, 0);
+  setClip(breath, 0.9 * sq(max(0, 1 - dist(px, pz, ex, ez) / (CELL * 4))), panTo(ex, ez));
+
   // False alarms: a creak or a chain somewhere near you, every 25-50 s
   if (--phantomT <= 0) {
     phantomT = int(random(1500, 3000));
@@ -357,11 +424,17 @@ void movePlayer() {
   mx *= spd;
   mz *= spd;
 
+  float ox = px, oz = pz;
   if (!hitsWall(px + mx, pz, PLAYER_R)) px += mx;
   if (!hitsWall(px, pz + mz, PLAYER_R)) pz += mz;
 
-  if (moving && --pStepTimer <= 0) {
-    pStepTimer = sprint ? 14 : 26;
+  // One footfall every PI of phase: tied to distance actually walked, so a wall stops the steps too
+  float moved = dist(ox, oz, px, pz);
+  bobPhase += moved * 0.04;
+  bobAmp = lerp(bobAmp, moved > 0.1 ? (sprint ? 1 : 0.55) : 0, 0.12);
+  int stepNo = int(bobPhase / PI);
+  if (stepNo != lastStep) {
+    lastStep = stepNo;
     play(anyTake(sStep), sprint ? 0.6 : 0.2, 0);
     if (sprint) hearNoise(px, pz, SPRINT_NOISE);
   }
@@ -410,7 +483,7 @@ void updateSonar() {
   float de = d3(px, EYE_H, pz, ex, EYE_H, ez);
   if (de > r0 && de < r1) {
     if (eLit < 0.5) playAt(sReveal, ex, ez, Float.MAX_VALUE, 0.5);  // once per ping that finds it
-    eLit = 1.0; elx = ex; elz = ez;
+    eLit = 1.0; elx = ex; elz = ez; elPhase = cPhase;
   }
 
   for (float[] s : shards) {
@@ -444,6 +517,7 @@ void updateEnemy() {
   if (dd > spd) {
     ex += dx / dd * spd;
     ez += dz / dd * spd;
+    cPhase += spd * 0.9;
   } else {
     ex = tx;
     ez = tz;
@@ -489,10 +563,11 @@ void updateDeath() {
   float ty = atan2(ex - px, -(ez - pz));
   pyaw += atan2(sin(ty - pyaw), cos(ty - pyaw)) * 0.3;
   float d = max(dist(px, pz, ex, ez), 0.01);
-  float nd = lerp(d, 24, 0.3);  // settle at face distance, however close it caught you
+  float nd = lerp(d, 20, 0.3);  // settle at face distance, however close it caught you
   ex = px + (ex - px) / d * nd;
   ez = pz + (ez - pz) / d * nd;
-  ppitch = lerp(ppitch, -atan2(EYE_H - 11 - min(dieT, 18), nd), 0.2);  // track its eyes as it bends down
+  float headY = cFrames > 0 ? cHead[3 * (int(cPhase) % cFrames) + 1] : -50;
+  ppitch = lerp(ppitch, -atan2(EYE_H - (WALL_H + headY), nd), 0.2);  // look up at its head
   pulse = 1;
   if (dieT > 75) state = 3;
 }
@@ -504,12 +579,20 @@ void render3D() {
   float fwdZ = -cos(pyaw) * cos(ppitch);
 
   float shake = state == 4 ? 2.5 : 0;
-  float cx0 = px + random(-shake, shake), cy0 = EYE_H + random(-shake, shake);
+  float amp = state == 4 ? 0 : bobAmp;
+  float sway = sin(bobPhase) * 1.7 * amp;                       // side to side, once per two steps
+  float bob  = sin(bobPhase * 2) * 3.2 * amp + sin(frameCount * 0.03) * 0.25;  // up/down each step, plus breathing
+  float roll = sin(bobPhase) * 0.035 * amp;
+  float cx0 = px + cos(pyaw) * sway + random(-shake, shake);
+  float cz0 = pz + sin(pyaw) * sway;
+  float cy0 = EYE_H + bob + random(-shake, shake);
+  // up vector rolled about the view direction (Rodrigues, view is unit length)
+  float upX = -fwdZ * sin(roll), upY = cos(roll), upZ = fwdX * sin(roll);  // roll is tiny, so the first-order form is enough
 
   perspective(PI / 3.0, width / (float)height, 1.0, 3000);
-  camera(cx0, cy0, pz,
-         cx0 + fwdX * 100, cy0 + fwdY * 100, pz + fwdZ * 100,
-         0, 1, 0);
+  camera(cx0, cy0, cz0,
+         cx0 + fwdX * 100, cy0 + fwdY * 100, cz0 + fwdZ * 100,
+         upX, upY, upZ);
 
   noStroke();
 
@@ -565,18 +648,13 @@ void render3D() {
   }
 
   // What the ping saw: a frozen afterimage. The real one has already moved.
-  if (eLit > 0.01) drawStalker(elx, elz, eLit, eLit);
+  if (eLit > 0.01) drawStalker(elx, elz, eLit, eLit, elPhase);
 
   // The real one: only its eyes in the dark, and only when close
   float edist = dist(px, pz, ex, ez);
-  if (state == 4) {
-    pushMatrix();
-    translate(0, min(dieT, 18), 0);  // it bends down until its face is level with yours
-    drawStalker(ex, ez, 0.3, 1);  // near-black silhouette, only the eyes burn
-    popMatrix();
-  }
+  if (state == 4) drawStalker(ex, ez, 0.35, 1, cPhase);  // dark silhouette, only the eyes burn
   else if (edist < CELL * 3 && frameCount % 140 > 7) {
-    drawStalker(ex, ez, 0, map(edist, CELL * 3, CELL, 0.05, 1));
+    drawStalker(ex, ez, 0, map(edist, CELL * 3, CELL, 0.05, 1), cPhase);
   }
 
   if (sonarActive) {
@@ -592,38 +670,63 @@ void render3D() {
   }
 }
 
-// A tall thin figure, taller than you, always turned to face you
-void drawStalker(float x, float z, float bodyB, float eyeB) {
+void loadCreature() {
+  byte[] raw = loadBytes("creature/creature.mesh");
+  cTex = loadImage("creature/creature.png");
+  if (raw == null || cTex == null) { println("missing creature model: data/creature"); cFrames = 0; return; }
+  ByteBuffer bb = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN);
+  cFrames = bb.getInt();
+  cVerts = bb.getInt();
+  FloatBuffer fb = bb.asFloatBuffer();
+  cUV = new float[cVerts * 2];
+  cPos = new float[cFrames * cVerts * 3];
+  fb.get(cUV);
+  fb.get(cPos);
+  // Head centre per frame: the vertices that make up the head at rest (frame 0), followed through the animation,
+  // so a raised arm or a bent head can't drag the face off it
+  float top = 0;
+  for (int v = 0; v < cVerts; v++) top = min(top, cPos[3 * v + 1]);
+  IntList head = new IntList();
+  for (int v = 0; v < cVerts; v++) if (cPos[3 * v + 1] < top + 7) head.append(v);
+  cHead = new float[cFrames * 3];
+  for (int f = 0; f < cFrames; f++) {
+    for (int v : head) for (int k = 0; k < 3; k++) cHead[3 * f + k] += cPos[f * cVerts * 3 + 3 * v + k] / head.size();
+  }
+}
+
+// The creature: a baked skeletal walk cycle, always turned to face you
+void drawStalker(float x, float z, float bodyB, float eyeB, float phase) {
+  if (cFrames == 0) return;
+  int f = int(phase) % cFrames;
+  float hx = cHead[3 * f], hy = cHead[3 * f + 1], hz = cHead[3 * f + 2];
   pushMatrix();
-  translate(x, 0, z);
+  translate(x, WALL_H, z);
   rotateY(atan2(px - x, pz - z));
   if (bodyB > 0.01) {
-    fill(150 * bodyB, 30 * bodyB, 45 * bodyB);
-    pushMatrix(); translate(0, 45, 0); box(9, 50, 7); popMatrix();     // body
-    pushMatrix(); translate(-7, 42, 1); box(2.5, 48, 2.5); popMatrix(); // arms hang
-    pushMatrix(); translate( 7, 42, 1); box(2.5, 48, 2.5); popMatrix(); // past its knees
-    if (face == null) {
-      pushMatrix(); translate(0, 12, 0); sphere(7); popMatrix();        // head
-    } else {
-      // A flat human face sat straight on the shoulders, no neck
+    float b = min(1, bodyB * 1.5);
+    tint(255 * b, 190 * b, 190 * b);
+    beginShape(TRIANGLES);
+    texture(cTex);
+    int o = f * cVerts * 3;
+    for (int v = 0; v < cVerts; v++) vertex(cPos[o + 3 * v], cPos[o + 3 * v + 1], cPos[o + 3 * v + 2], cUV[2 * v], cUV[2 * v + 1]);
+    endShape();
+    if (face != null) {   // the wrong face, hung on the front of its head
       float fb = min(1, bodyB * 2.5);
       tint(255 * fb, 225 * fb, 225 * fb);
       beginShape();
       texture(face);
-      vertex(-7,  3, 3.6, 0, 0);
-      vertex( 7,  3, 3.6, 1, 0);
-      vertex( 7, 21, 3.6, 1, 1);
-      vertex(-7, 21, 3.6, 0, 1);
+      vertex(hx - 4, hy - 5, hz + FACE_Z, 0, 0);
+      vertex(hx + 4, hy - 5, hz + FACE_Z, 1, 0);
+      vertex(hx + 4, hy + 5, hz + FACE_Z, 1, 1);
+      vertex(hx - 4, hy + 5, hz + FACE_Z, 0, 1);
       endShape(CLOSE);
-      noTint();
     }
+    noTint();
   }
-  // Red eyes: big in the dark, pinpoint pupils once the face is visible
-  float eyeX = face == null ? 2.6 : 2.35, eyeY = face == null ? 11 : 12.3, eyeZ = face == null ? 6.3 : 3.9;
-  float eyeR = (face != null && bodyB > 0.01) ? 0.55 : 1.0;
   fill(255 * eyeB, 40 * eyeB, 30 * eyeB);
-  pushMatrix(); translate(-eyeX, eyeY, eyeZ); sphere(eyeR); popMatrix();
-  pushMatrix(); translate( eyeX, eyeY, eyeZ); sphere(eyeR); popMatrix();
+  float er = (bodyB > 0.01) ? 0.32 : 0.9;   // pinpoints over the photo's eyes; bigger when only they show
+  pushMatrix(); translate(hx - 1.45, hy - 0.5, hz + FACE_Z + 0.4); sphere(er); popMatrix();
+  pushMatrix(); translate(hx + 1.45, hy - 0.5, hz + FACE_Z + 0.4); sphere(er); popMatrix();
   popMatrix();
 }
 
@@ -747,12 +850,18 @@ void loadSounds() {
   sCreak   = loadSfx("creak");
   sChain   = loadSfx("chain");
   for (int i = 0; i < 6; i++) {
-    sStep[i]  = loadSfx("step_" + (i + 1));
-    sEStep[i] = loadSfx("estep_" + (i + 1));
+    sStep[i]  = loadSfx("boot_" + (i + 1));   // your boots
+    sEStep[i] = loadSfx("claw_" + (i + 1));   // its wet claws
   }
   try {
     bed = toClip(loadSfx("bed"), 0.17, 0);  // ~10 LU under the cues, so its steps are never masked
     bed.loop(Clip.LOOP_CONTINUOUSLY);
+    roomTone = toClip(loadSfx("room"), 1, 0);      // always running, silent until you step into a room
+    roomTone.loop(Clip.LOOP_CONTINUOUSLY);
+    breath = toClip(loadSfx("breath"), 1, 0);      // its breathing, audible only when it is near
+    breath.loop(Clip.LOOP_CONTINUOUSLY);
+    setClip(roomTone, 0, 0);
+    setClip(breath, 0, 0);
   } catch (Exception err) { }  // no audio device: silent, like play()
 }
 
@@ -772,12 +881,25 @@ float[] loadSfx(String name) {
 
 float[] anyTake(float[][] takes) { return takes[int(random(takes.length))]; }
 
+// Volume (0..1, relative to the clip's own level) and left/right balance of a looping clip
+void setClip(Clip c, float vol, float pan) {
+  if (c == null) return;
+  try {
+    FloatControl g = (FloatControl) c.getControl(FloatControl.Type.MASTER_GAIN);
+    g.setValue(constrain(20 * log(max(vol, 0.0001)) / log(10), g.getMinimum(), 0));
+    if (c.isControlSupported(FloatControl.Type.BALANCE)) ((FloatControl) c.getControl(FloatControl.Type.BALANCE)).setValue(constrain(pan, -1, 1));
+  } catch (Exception err) { }
+}
+
+float panTo(float x, float z) {
+  float dx = x - px, dz = z - pz, d = sqrt(dx*dx + dz*dz);
+  return d < 1 ? 0 : (dx * cos(pyaw) + dz * sin(pyaw)) / d;
+}
+
 // Plays a sound from a point in the maze: quieter with distance, panned left/right
 void playAt(float[] s, float x, float z, float range, float vol) {
-  float dx = x - px, dz = z - pz;
-  float d = sqrt(dx*dx + dz*dz);
-  float pan = d < 1 ? 0 : (dx * cos(pyaw) + dz * sin(pyaw)) / d;
-  play(s, vol * sq(max(0, 1 - d / range)), pan);
+  float d = dist(x, z, px, pz);
+  play(s, vol * sq(max(0, 1 - d / range)), panTo(x, z));
 }
 
 void play(final float[] s, final float vol, final float pan) {

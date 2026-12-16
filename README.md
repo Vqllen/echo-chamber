@@ -11,6 +11,8 @@ A first-person horror maze in Processing. You can't see. The thing hunting you c
 - **Every noise is a risk.** The ping, sprinting, and picking up a shard all pull the creature to where you made them. Walking is silent.
 - **Find 3 shards** (always in dead ends), then reach the exit. The last shard makes it hear you from anywhere and speed up.
 - **Your heartbeat is the danger meter.** It quickens, the screen pulses red and the lights flicker as it closes in.
+- **The maze has rooms.** Three open halls with a pillar in the middle: no corners to hide in, but room to run circles. One shard always sits in a room corner. An echoing room tone swells in as you walk in.
+- **You feel your own walk.** The camera bobs and sways with every step, and sprinting makes it heave; footsteps land in time with it.
 - **Headphones recommended.** Its footsteps, growls and the exit's unlock sound are positioned in stereo.
 
 ### The creature
@@ -39,9 +41,11 @@ Or from a terminal: `Processing.exe cli --sketch=<path to EchoChamber> --run`
 ## Project layout
 ```
 EchoChamber.pde      the whole game
-data/sfx/            24 sound files (44.1 kHz mono WAV)
-data/face.png        the monster's face (transparent PNG, optional)
-tools/audio/         scripts and spec used to make/convert/level the sounds
+data/sfx/            26 sound files (44.1 kHz mono WAV)
+data/creature/       the animated monster, baked from a skinned glTF (mesh + texture)
+data/face.png        the face hung on its head (transparent PNG, optional)
+tools/audio/         scripts and spec used to make/convert/level/slice the sounds
+tools/model/         bake_creature.py: skeletal animation -> per-frame vertices
 docs/                screenshots
 ```
 
@@ -50,8 +54,9 @@ All gameplay constants sit at the top of `EchoChamber.pde` (maze size, speeds, h
 
 ## Known limits
 - No audio device: the game runs silently, without warning.
+- The creature's walk cycle is baked at 72 frames; its head tilts but the face photo stays axis-aligned to the body.
 - The mix was levelled by measurement; it needs a human listen.
 - Written for Processing's P3D renderer, tested on Windows with Processing 4.5.
 
 ## License
-Code: MIT (see `LICENSE`). Sounds and the face image have their own terms; see `CREDITS.md`.
+Code: MIT (see `LICENSE`). The creature model is CC BY 4.0; sounds and the face image have their own terms. See `CREDITS.md`.
