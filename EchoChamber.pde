@@ -19,6 +19,8 @@ final float ENEMY_WANDER = 0.8;
 final float ENEMY_SEARCH = 1.7;
 final float ENEMY_HUNT   = 2.6;    // faster than walking, slower than sprinting
 final float SENSE_R      = CELL * 1.8;  // this close it finds you without sound
+final float MENU_LOCK_R  = CELL * 5;    // this close the menu won't open (the red pulse starts at 4 cells)
+final int   SPAM_FRAMES  = 90;          // a second refused press within this many frames gives you away
 final float SPRINT_NOISE = CELL * 2.5;
 final int   SHARDS       = 3;
 final float FACE_Z       = 3.5;    // how far in front of the head centre the face hangs
@@ -81,7 +83,10 @@ int lastStep = 0;
 ArrayList<int[]> rooms = new ArrayList<int[]>();
 
 boolean kW, kS, kA, kD, kLeft, kRight, kUp, kDown, kShift;
-int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught
+int state = 0;             // 0 title · 1 play · 2 won · 3 lost · 4 being caught · 5 paused
+int menuSel = 0;
+int lastDeny = -9999;      // frame of the last refused menu press
+float enemyBoost = 0;      // +0.02 for every press of the menu spammed too close to it
 
 // ------------------------------------------------------------
 void setup() {
@@ -224,6 +229,9 @@ void reset() {
   pings = 0;
   walked = 0;
   toastT = 0;
+  menuSel = 0;
+  lastDeny = -9999;
+  enemyBoost = 0;
 
   kW = kS = kA = kD = kShift = false;
   kLeft = kRight = kUp = kDown = false;
@@ -366,6 +374,7 @@ void draw() {
   drawHUD2D();
 
   if (state == 0) drawTitleScreen();
+  else if (state == 5) drawPauseMenu();
   else if (state == 2) drawEndScreen(true);
   else if (state == 3) drawEndScreen(false);
 }
@@ -516,7 +525,7 @@ void updateEnemy() {
   }
 
   float spd = (eState == 2 ? ENEMY_HUNT : eState == 1 ? ENEMY_SEARCH : ENEMY_WANDER)
-            * (enraged ? 1.25 : 1);
+            * (enraged ? 1.25 : 1) * (1 + enemyBoost);
   boolean toGoal = enemyPath.isEmpty();
   float tx = toGoal ? etx : enemyPath.get(0).x;
   float tz = toGoal ? etz : enemyPath.get(0).y;
@@ -769,6 +778,10 @@ Clip toClip(float[] s, float vol, float pan) throws Exception {
 
 // ------------------------------------------------------------
 void keyPressed() {
+  if (key == ESC) key = 0;   // Processing quits on Esc unless the key is swallowed here
+  boolean menuKey = keyCode == ESC || key == 'p' || key == 'P';
+  if (state == 5) { menuInput(menuKey); return; }
+  if (menuKey) { if (state == 1) tryOpenMenu(); return; }
   if (key == 'w' || key == 'W') kW = true;
   if (key == 's' || key == 'S') kS = true;
   if (key == 'a' || key == 'A') kA = true;
@@ -789,9 +802,38 @@ void keyPressed() {
       hearNoise(px, pz, SONAR_MAX);
     }
   }
-  if (key == 'r' || key == 'R') {
+  if ((key == 'r' || key == 'R') && state != 1 && state != 4) {   // mid-game, a new maze is only in the menu
     generateMaze();
     reset();
+  }
+}
+
+// The menu won't open with it close by. Fumbling at it again gives you away, and it comes faster.
+void tryOpenMenu() {
+  if (dist(px, pz, ex, ez) >= MENU_LOCK_R) {
+    state = 5;
+    menuSel = 0;
+    kW = kS = kA = kD = kShift = kLeft = kRight = kUp = kDown = false;
+    return;
+  }
+  if (frameCount - lastDeny < SPAM_FRAMES) {
+    enemyBoost += 0.02;
+    hearNoise(px, pz, Float.MAX_VALUE);   // it knows exactly where you are
+    toast("IT HEARD YOU FUMBLING  +" + round(enemyBoost * 100) + "%");
+  } else toast("NOT NOW. IT IS TOO CLOSE.");
+  lastDeny = frameCount;
+}
+
+final String[] MENU = {"RESUME", "NEW MAZE", "QUIT"};
+
+void menuInput(boolean menuKey) {
+  if (menuKey) { state = 1; return; }
+  if (keyCode == UP)   menuSel = (menuSel + MENU.length - 1) % MENU.length;
+  if (keyCode == DOWN) menuSel = (menuSel + 1) % MENU.length;
+  if (key == ' ' || key == ENTER || key == RETURN) {
+    if (menuSel == 0) state = 1;
+    else if (menuSel == 1) { generateMaze(); reset(); }
+    else exit();
   }
 }
 

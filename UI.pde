@@ -126,7 +126,7 @@ void drawTitleScreen() {
     text(cols[i][1], cx, y0 + 16);
   }
 
-  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"R", "new maze"}}, height * 0.75);
+  keyRow(new String[][]{{"W", "A", "S", "D", "move"}, {"SHIFT", "sprint"}, {"←", "→", "↑", "↓", "look"}, {"SPACE", "ping"}, {"ESC", "menu"}}, height * 0.75);
 
   float p = 0.55 + 0.45 * sin(frameCount * 0.07);
   textFont(fMono, 15);
@@ -179,6 +179,14 @@ void drawHUD2D() {
       float p = 0.6 + 0.4 * sin(frameCount * 0.12);
       fill(120, 255, 170, 255 * p);
       text("THE HATCH IS OPEN. RUN.", 24, 28);
+    }
+
+    // how much faster your fumbling has made it
+    if (enemyBoost > 0) {
+      textFont(fMono, 11);
+      textAlign(LEFT, CENTER);
+      fill(255, 90, 90, 200);
+      text("IT MOVES " + round(enemyBoost * 100) + "% FASTER", 24, 50);
     }
 
     // sonar, bottom right: a ring that refills
@@ -270,5 +278,32 @@ void drawEndScreen(boolean won) {
   textFont(fMono, 15);
   fill(230, 230, 230, 255 * p);
   spaced("PRESS R FOR A NEW MAZE", width / 2, height * 0.78, 3);
+  hint(ENABLE_DEPTH_TEST);
+}
+
+void drawPauseMenu() {
+  begin2D();
+  darken(225);
+  textFont(fTitle, 44);
+  fill(232, 228, 220);
+  spaced("PAUSED", width / 2, height * 0.3, 8);
+  textFont(fBody, 18);
+  fill(170, 165, 160);
+  textAlign(CENTER, CENTER);
+  text("It is still out there. It is waiting for a sound.", width / 2, height * 0.3 + 50);
+  for (int i = 0; i < MENU.length; i++) {
+    float y = height * 0.48 + i * 52;
+    boolean on = i == menuSel;
+    if (on) {
+      fill(255, 255, 255, 18);
+      rect(width / 2 - 130, y - 20, 260, 40, 6);
+      fill(180, 60, 60);
+      quad(width / 2 - 112, y - 5, width / 2 - 106, y, width / 2 - 112, y + 5, width / 2 - 118, y);
+    }
+    textFont(fMono, 18);
+    fill(on ? color(240, 236, 228) : color(130, 135, 145));
+    spaced(MENU[i], width / 2, y - 1, 4);
+  }
+  keyRow(new String[][]{{"↑", "↓", "choose"}, {"SPACE", "select"}, {"ESC", "resume"}}, height * 0.82);
   hint(ENABLE_DEPTH_TEST);
 }
